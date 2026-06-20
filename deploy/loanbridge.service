@@ -1,0 +1,17 @@
+# /etc/systemd/system/loanbridge.service
+[Unit]
+Description=LoanBridge Flask Application
+After=network.target
+
+[Service]
+User=ec2-user
+WorkingDirectory=/var/www/loanbridge/app
+Environment="DB_HOST=localhost"
+Environment="DB_USER=lbadmin"
+Environment="DB_PASS=LoanBridge@2024"
+ExecStart=/usr/local/bin/gunicorn --workers 2 --bind 127.0.0.1:5000 app:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

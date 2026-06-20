@@ -1,0 +1,102 @@
+flowchart TB
+    %% ===================== LoanBridge Microfinance Cloud — AWS Architecture =====================
+
+    User(["🧑‍💻 Internet Users / Browser"])
+
+    subgraph CLOUD["AWS Cloud Account"]
+        direction TB
+
+        IGW["🌐 Internet Gateway<br/>LoanBridge-IGW"]
+
+        subgraph VPCBOX["VPC: LoanBridge-VPC — 10.0.0.0/16"]
+            direction TB
+
+            subgraph SUBNETBOX["Public Subnet — 10.0.1.0/24"]
+                direction TB
+
+                SGWeb["🛡️ SG-LoanBridge-Web<br/>Inbound: 22 · 80 · 443 · 5000 · 5001 · 8080"]
+
+                subgraph EC2BOX["EC2 t2.micro — LoanBridge-WebServer<br/>(Amazon Linux 2023)"]
+                    direction TB
+                    Apache["Apache 2.4<br/>Reverse Proxy :80"]
+                    Gunicorn["Gunicorn + Flask App<br/>Python :5000"]
+                    Docker["🐳 Docker Engine<br/>loanbridge-container :5001"]
+                    CWAgent["CloudWatch Agent<br/>(CPU · Memory · Disk)"]
+                    CronBox["Cron Scheduler<br/>backup.sh — 02:00 daily<br/>health_check.sh — */5 min<br/>deploy.sh — Sun 03:00"]
+
+                    Apache -->|"proxy_pass"| Gunicorn
+                    Gunicorn -.->|"alt: containerised path"| Docker
+                    CronBox -.->|"restarts / redeploys"| Gunicorn
+                end
+
+                SGDB["🛡️ SG-LoanBridge-DB<br/>Inbound: 3306 — source SG-Web ONLY"]
+                RDS[("🗄️ RDS db.t3.micro<br/>loanbridge-db<br/>MySQL 8.0")]
+
+                SGWeb --> EC2BOX
+                Gunicorn -->|"MySQL :3306"| SGDB
+                SGDB --> RDS
+            end
+        end
+
+        S3[("🪣 S3 — loanbridge-storage<br/>/backups · /logs · /static")]
+        CW["📊 CloudWatch<br/>Metrics · Alarms · Dashboard · Logs"]
+        SNS["✉️ SNS Topic<br/>Email alert: CPU > 70% (5 min)"]
+        Budgets["💰 AWS Budgets<br/>$10/mo budget, alert @ 80%"]
+
+        IAMUser["👤 IAM User<br/>loanbridge-admin<br/>(AdministratorAccess)"]
+        IAMRole["🔑 IAM Role<br/>LoanBridgeEC2Role<br/>(S3 + CloudWatch perms)"]
+
+        CWAgent -->|"metrics & logs"| CW
+        CW -->|"triggers"| SNS
+        CronBox -->|"mysqldump → gzip → upload"| S3
+        IAMRole -.->|"attached to (no stored creds)"| EC2BOX
+        Budgets -->|"triggers"| SNS
+    end
+
+    Admin(["🧑‍💼 Project Admin (You)"])
+
+    User -->|"HTTPS / HTTP"| IGW
+    IGW --> SGWeb
+    Admin -->|"console login"| IAMUser
+    Admin -->|"SSH :22"| EC2BOX
+
+    %% ===================== Legend =====================
+    subgraph LEGEND["Legend"]
+        direction LR
+        L1["Compute"]
+        L2["Networking"]
+        L3["Security / IAM"]
+        L4["Database"]
+        L5["Storage"]
+        L6["Monitoring / Mgmt"]
+    end
+
+    %% ===================== Styling =====================
+    classDef compute fill:#ED7100,stroke:#b35600,color:#ffffff,stroke-width:1px;
+    classDef network fill:#8C4FFF,stroke:#5e2fb8,color:#ffffff,stroke-width:1px;
+    classDef security fill:#DD344C,stroke:#a32638,color:#ffffff,stroke-width:1px;
+    classDef database fill:#527FFF,stroke:#2c4fcc,color:#ffffff,stroke-width:1px;
+    classDef storage fill:#7AA116,stroke:#5a7a10,color:#ffffff,stroke-width:1px;
+    classDef monitor fill:#E7157B,stroke:#a30f57,color:#ffffff,stroke-width:1px;
+    classDef actor fill:#F2F2F2,stroke:#7a7a7a,color:#000000,stroke-width:1px;
+
+    class Apache,Gunicorn,Docker,CronBox compute;
+    class IGW network;
+    class SGWeb,SGDB,IAMUser,IAMRole security;
+    class RDS database;
+    class S3 storage;
+    class CWAgent,CW,SNS,Budgets monitor;
+    class User,Admin actor;
+
+    class L1 compute;
+    class L2 network;
+    class L3 security;
+    class L4 database;
+    class L5 storage;
+    class L6 monitor;
+
+    style CLOUD fill:#FFFFFF,stroke:#232F3E,stroke-width:2px;
+    style VPCBOX fill:#F4F0FF,stroke:#8C4FFF,stroke-width:2px;
+    style SUBNETBOX fill:#FFF6EC,stroke:#ED7100,stroke-width:1.5px;
+    style EC2BOX fill:#FFE9D6,stroke:#ED7100,stroke-width:1px;
+    style LEGEND fill:#FAFAFA,stroke:#999999,stroke-width:1px;

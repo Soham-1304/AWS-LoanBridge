@@ -1,0 +1,35 @@
+<!DOCTYPE html><html><head><title>Add Customer</title>
+<style>
+  body{font-family:Arial;background:#f0f4f8;margin:0}
+  .nav{background:#1B4F72;color:#fff;padding:14px 28px;
+       display:flex;justify-content:space-between}
+  .nav a{color:#AED6F1;text-decoration:none;margin-left:18px;font-size:13px}
+  .content{padding:28px;display:flex;justify-content:center}
+  .form-box{background:#fff;padding:30px;border-radius:8px;width:400px}
+  h2{color:#1B4F72}
+  input,textarea{width:100%;padding:10px;margin-bottom:14px;border:1px solid #ddd;
+        border-radius:5px;box-sizing:border-box;font-family:Arial}
+  button{width:100%;background:#2874A6;color:#fff;padding:12px;
+         border:none;border-radius:5px;font-size:15px;cursor:pointer}
+</style></head><body>
+<div class="nav">
+  <strong>LoanBridge Microfinance</strong>
+  <div>
+    <a href="/dashboard">Dashboard</a>
+    <a href="/customers">Customers</a>
+    <a href="/loans">Loans</a>
+    <a href="/logout">Logout ({{ user }})</a>
+  </div>
+</div>
+<div class="content">
+  <div class="form-box">
+    <h2>Add Customer</h2>
+    <form method="POST">
+      <input type="text" name="name" placeholder="Full name" required>
+      <input type="email" name="email" placeholder="Email (optional)">
+      <input type="text" name="phone" placeholder="Phone number" required>
+      <textarea name="address" rows="3" placeholder="Address"></textarea>
+      <button type="submit">Save Customer</button>
+    </form>
+  </div>
+</div></body></html>

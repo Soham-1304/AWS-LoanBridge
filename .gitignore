@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.env
+
+# Logs
+*.log
+
+# AWS / keys — never commit these
+*.pem
+*.ppk
+
+# OS
+.DS_Store
+Thumbs.db

@@ -1,0 +1,62 @@
+<!DOCTYPE html><html><head><title>Loans</title>
+<style>
+  body{font-family:Arial;background:#f0f4f8;margin:0}
+  .nav{background:#1B4F72;color:#fff;padding:14px 28px;
+       display:flex;justify-content:space-between}
+  .nav a{color:#AED6F1;text-decoration:none;margin-left:18px;font-size:13px}
+  .content{padding:28px}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px}
+  th{background:#1B4F72;color:#fff;padding:10px;text-align:left}
+  td{padding:9px 12px;border-bottom:1px solid #eee;font-size:13px}
+  .btn{background:#2874A6;color:#fff;padding:8px 16px;border-radius:5px;
+       text-decoration:none;font-size:13px}
+  select{padding:5px;border-radius:4px;border:1px solid #ddd}
+  .status{padding:3px 8px;border-radius:4px;font-size:11px;color:#fff}
+  .pending{background:#E67E22}
+  .approved{background:#2874A6}
+  .disbursed{background:#27AE60}
+  .rejected{background:#C0392B}
+  .closed{background:#7F8C8D}
+</style></head><body>
+<div class="nav">
+  <strong>LoanBridge Microfinance</strong>
+  <div>
+    <a href="/dashboard">Dashboard</a>
+    <a href="/customers">Customers</a>
+    <a href="/loans">Loans</a>
+    <a href="/logout">Logout ({{ user }})</a>
+  </div>
+</div>
+<div class="content">
+  <h2 style="color:#1B4F72">Loans</h2>
+  <p><a class="btn" href="/loans/apply">+ Apply Loan</a></p>
+  <table>
+    <tr><th>ID</th><th>Customer</th><th>Amount</th><th>Rate</th><th>Tenure</th>
+        <th>Purpose</th><th>Status</th><th>Applied</th>{% if role in ['admin','manager'] %}<th>Update</th>{% endif %}</tr>
+    {% for l in loans %}
+    <tr>
+      <td>#{{ l.id }}</td>
+      <td>{{ l.customer_name }}</td>
+      <td>Rs.{{ l.amount }}</td>
+      <td>{{ l.interest_rate }}%</td>
+      <td>{{ l.tenure_months }} mo</td>
+      <td>{{ l.purpose or '-' }}</td>
+      <td><span class="status {{ l.status }}">{{ l.status.upper() }}</span></td>
+      <td>{{ l.applied_at }}</td>
+      {% if role in ['admin','manager'] %}
+      <td>
+        <form method="POST" action="/loans/{{ l.id }}/update">
+          <select name="status" onchange="this.form.submit()">
+            <option value="pending"   {% if l.status=='pending' %}selected{% endif %}>Pending</option>
+            <option value="approved"  {% if l.status=='approved' %}selected{% endif %}>Approved</option>
+            <option value="rejected"  {% if l.status=='rejected' %}selected{% endif %}>Rejected</option>
+            <option value="disbursed" {% if l.status=='disbursed' %}selected{% endif %}>Disbursed</option>
+            <option value="closed"    {% if l.status=='closed' %}selected{% endif %}>Closed</option>
+          </select>
+        </form>
+      </td>
+      {% endif %}
+    </tr>
+    {% endfor %}
+  </table>
+</div></body></html>

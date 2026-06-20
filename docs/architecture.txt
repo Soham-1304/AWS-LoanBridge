@@ -1,0 +1,40 @@
+LoanBridge Microfinance Cloud — System Architecture
+=====================================================
+(Redraw this in draw.io or Lucidchart for your submission/viva.)
+
+  Internet (Users / Browser)
+          |
+  [ Internet Gateway — LoanBridge-IGW ]
+          |
+  +────────── VPC: LoanBridge-VPC (10.0.0.0/16) ──────────+
+  |                                                        |
+  |   +──── Public Subnet: 10.0.1.0/24 ───────────────+   |
+  |   |                                                |   |
+  |   |  [ EC2 t2.micro/t3.small — LoanBridge-WebServer ] |
+  |   |    OS: Amazon Linux 2023                      |   |
+  |   |    • Apache :80  →  (reverse proxy)  → :5000  |   |
+  |   |    • Gunicorn + Flask (Python App)            |   |
+  |   |    • Docker Engine (loanbridge-container:5001)|   |
+  |   |    • CloudWatch Agent                         |   |
+  |   |    Security Group: SG-LoanBridge-Web          |   |
+  |   |    Ports: 22 (SSH) · 80 (HTTP) · 443          |   |
+  |   |           5000 (Flask) · 5001 · 8080          |   |
+  |   |           ↓ MySQL :3306                       |   |
+  |   |  [ RDS db.t3.micro — loanbridge-db ]          |   |
+  |   |    MySQL 8.0  |  DB: loanbridge               |   |
+  |   |    Security Group: SG-LoanBridge-DB           |   |
+  |   |    Source: SG-LoanBridge-Web ONLY             |   |
+  |   +────────────────────────────────────────────────+   |
+  |                                                        |
+  |   [ S3 — loanbridge-storage ]  /backups /logs /static |
+  |   [ CloudWatch — Metrics · Alarms · Dashboard · Logs ]|
+  |   [ IAM — loanbridge-admin user · LoanBridgeEC2Role ] |
+  +────────────────────────────────────────────────────────+
+
+Request flow:
+1. Browser → Internet Gateway → EC2 public IP, port 80
+2. Apache reverse-proxies to Gunicorn/Flask on 127.0.0.1:5000
+3. Flask app queries RDS MySQL over port 3306 (private, web-SG only)
+4. Backup script dumps DB nightly → gzip → uploads to S3 via IAM role
+5. CloudWatch Agent ships CPU/memory/disk metrics + app logs
+6. CloudWatch Alarm → SNS topic → email alert if CPU > 70% for 5 min

@@ -1,0 +1,9 @@
+# LoanBridge — Cron Jobs Reference
+# Add via: crontab -e
+#
+# MIN  HOUR  DAY  MONTH  WEEKDAY  COMMAND
+
+0 2 * * *   /var/www/loanbridge/scripts/backup.sh
+*/5 * * * * /var/www/loanbridge/scripts/health_check.sh
+0 3 * * 0   /var/www/loanbridge/scripts/deploy.sh
+0 * * * *   df -h >> /var/www/loanbridge/logs/disk.log 2>&1

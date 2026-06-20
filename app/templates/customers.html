@@ -1,0 +1,40 @@
+<!DOCTYPE html><html><head><title>Customers</title>
+<style>
+  body{font-family:Arial;background:#f0f4f8;margin:0}
+  .nav{background:#1B4F72;color:#fff;padding:14px 28px;
+       display:flex;justify-content:space-between}
+  .nav a{color:#AED6F1;text-decoration:none;margin-left:18px;font-size:13px}
+  .content{padding:28px}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px}
+  th{background:#1B4F72;color:#fff;padding:10px;text-align:left}
+  td{padding:9px 12px;border-bottom:1px solid #eee;font-size:13px}
+  .btn{background:#2874A6;color:#fff;padding:8px 16px;border-radius:5px;
+       text-decoration:none;font-size:13px}
+</style></head><body>
+<div class="nav">
+  <strong>LoanBridge Microfinance</strong>
+  <div>
+    <a href="/dashboard">Dashboard</a>
+    <a href="/customers">Customers</a>
+    <a href="/loans">Loans</a>
+    <a href="/loans/apply">+ Loan</a>
+    <a href="/logout">Logout ({{ user }})</a>
+  </div>
+</div>
+<div class="content">
+  <h2 style="color:#1B4F72">Customers</h2>
+  <p><a class="btn" href="/customers/add">+ Add Customer</a></p>
+  <table>
+    <tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Address</th><th>Joined</th></tr>
+    {% for c in customers %}
+    <tr>
+      <td>#{{ c.id }}</td>
+      <td>{{ c.name }}</td>
+      <td>{{ c.email or '-' }}</td>
+      <td>{{ c.phone or '-' }}</td>
+      <td>{{ c.address or '-' }}</td>
+      <td>{{ c.created_at }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div></body></html>
