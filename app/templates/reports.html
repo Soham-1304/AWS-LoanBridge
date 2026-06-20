@@ -1,0 +1,164 @@
+<!DOCTYPE html><html><head><title>Reports & Analytics</title>
+<style>
+  body{font-family:Arial;background:#f0f4f8;margin:0}
+  .nav{background:#1B4F72;color:#fff;padding:14px 28px;
+       display:flex;justify-content:space-between}
+  .nav a{color:#AED6F1;text-decoration:none;margin-left:18px;font-size:13px}
+  .content{padding:28px}
+  .cards{display:flex;gap:18px;margin-bottom:28px}
+  .card{background:#fff;border-radius:8px;padding:22px;flex:1;
+        text-align:center;border-top:4px solid #2874A6}
+  .num{font-size:36px;font-weight:bold;color:#1B4F72}
+  .lbl{color:#888;font-size:12px}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px}
+  th{background:#1B4F72;color:#fff;padding:10px;text-align:left}
+  td{padding:9px 12px;border-bottom:1px solid #eee;font-size:13px}
+  .filter-form { background: #fff; padding: 20px; border-radius: 8px; margin-bottom: 28px; display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap; }
+  .filter-group { display: flex; flex-direction: column; }
+  .filter-group label { font-size: 12px; color: #555; margin-bottom: 5px; }
+  .filter-group input, .filter-group select { padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+  button { background: #2874A6; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; }
+  button:hover { background: #1B4F72; }
+  .export-btn { background: #27AE60; }
+  .export-btn:hover { background: #1E8449; }
+  .chart-container { background: #fff; padding: 20px; border-radius: 8px; margin-bottom: 28px; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head><body>
+<div class="nav">
+  <strong>LoanBridge Microfinance</strong>
+  <div>
+    <a href="/customers">Customers</a>
+    <a href="/customers/add">+ Customer</a>
+    <a href="/loans">Loans</a>
+    <a href="/loans/apply">+ Loan</a>
+    {% if role in ['admin', 'manager'] %}<a href="/reports">Reports</a>{% endif %}
+    {% if role == 'admin' %}<a href="/users">Users</a>{% endif %}
+    <a href="/logout">Logout ({{ user }})</a>
+  </div>
+</div>
+<div class="content">
+  <h2 style="color:#1B4F72; display:flex; justify-content:space-between; align-items:center;">
+    Reports & Analytics
+    <button type="button" class="export-btn" onclick="exportCSV()">Export to CSV</button>
+  </h2>
+  
+  <form class="filter-form" id="filterForm" method="GET" action="/reports">
+    <div class="filter-group">
+      <label>Start Date</label>
+      <input type="date" name="start_date" value="{{ request.args.get('start_date', '') }}">
+    </div>
+    <div class="filter-group">
+      <label>End Date</label>
+      <input type="date" name="end_date" value="{{ request.args.get('end_date', '') }}">
+    </div>
+    <div class="filter-group">
+      <label>Status</label>
+      <select name="status">
+        <option value="">All</option>
+        <option value="pending" {% if request.args.get('status') == 'pending' %}selected{% endif %}>Pending</option>
+        <option value="approved" {% if request.args.get('status') == 'approved' %}selected{% endif %}>Approved</option>
+        <option value="rejected" {% if request.args.get('status') == 'rejected' %}selected{% endif %}>Rejected</option>
+        <option value="disbursed" {% if request.args.get('status') == 'disbursed' %}selected{% endif %}>Disbursed</option>
+        <option value="closed" {% if request.args.get('status') == 'closed' %}selected{% endif %}>Closed</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <label>Customer</label>
+      <select name="customer_id">
+        <option value="">All</option>
+        {% for c in customers %}
+        <option value="{{ c.id }}" {% if request.args.get('customer_id')|string == c.id|string %}selected{% endif %}>{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="filter-group">
+      <button type="submit">Apply Filters</button>
+    </div>
+  </form>
+
+  <div class="cards">
+    <div class="card"><div class="num">{{ total_loans }}</div><div class="lbl">Total Loans</div></div>
+    <div class="card"><div class="num">Rs.{{ "{:,.2f}".format(total_disbursed) }}</div><div class="lbl">Total Disbursed</div></div>
+    <div class="card"><div class="num">{{ "%.1f"|format(approval_rate) }}%</div><div class="lbl">Approval Rate</div></div>
+    <div class="card"><div class="num">Rs.{{ "{:,.2f}".format(avg_loan_size) }}</div><div class="lbl">Avg Loan Size</div></div>
+  </div>
+
+  <div class="chart-container">
+    <canvas id="trendChart" height="80"></canvas>
+  </div>
+
+  <table>
+    <tr><th>ID</th><th>Customer</th><th>Amount</th><th>Status</th><th>Date</th></tr>
+    {% for l in loans %}
+    <tr>
+        <td>#{{ l.id }}</td>
+        <td>{{ l.customer_name }}</td>
+        <td>Rs.{{ l.amount }}</td>
+        <td>{{ l.status.upper() }}</td>
+        <td>{{ l.applied_at }}</td>
+    </tr>
+    {% endfor %}
+    {% if not loans %}
+    <tr><td colspan="5" style="text-align:center;">No loans found matching the filters.</td></tr>
+    {% endif %}
+  </table>
+</div>
+
+<script>
+  function exportCSV() {
+    const url = new URL(window.location.href);
+    url.searchParams.set('export', 'csv');
+    window.location.href = url.toString();
+  }
+
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  const trendChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+          labels: {{ months | tojson }},
+          datasets: [
+              {
+                  label: 'Applied',
+                  data: {{ trend_applied | tojson }},
+                  borderColor: '#3498DB',
+                  backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                  fill: true,
+                  tension: 0.3
+              },
+              {
+                  label: 'Approved',
+                  data: {{ trend_approved | tojson }},
+                  borderColor: '#F39C12',
+                  backgroundColor: 'rgba(243, 156, 18, 0.1)',
+                  fill: true,
+                  tension: 0.3
+              },
+              {
+                  label: 'Disbursed',
+                  data: {{ trend_disbursed | tojson }},
+                  borderColor: '#27AE60',
+                  backgroundColor: 'rgba(39, 174, 96, 0.1)',
+                  fill: true,
+                  tension: 0.3
+              }
+          ]
+      },
+      options: {
+          responsive: true,
+          plugins: {
+              title: {
+                  display: true,
+                  text: 'Loan Trends (Last 12 Months)'
+              }
+          },
+          scales: {
+              y: {
+                  beginAtZero: true,
+                  ticks: { stepSize: 1 }
+              }
+          }
+      }
+  });
+</script>
+</body></html>

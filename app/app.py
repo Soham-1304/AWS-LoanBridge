@@ -1,5 +1,5 @@
-from flask import Flask, render_template, request, redirect, url_for, session, jsonify
-import mysql.connector, hashlib, os
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify, Response
+import mysql.connector, hashlib, os, csv, io
 
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'loanbridge-secret-key-2024')
@@ -156,6 +156,88 @@ def delete_user(uid):
 def logout():
     session.clear()
     return redirect(url_for('login'))
+
+@app.route('/reports')
+def reports():
+    if session.get('role') not in ['admin', 'manager']:
+        return redirect(url_for('dashboard'))
+    
+    conn = db()
+    cur = conn.cursor(dictionary=True)
+    
+    # Filters
+    start_date = request.args.get('start_date')
+    end_date = request.args.get('end_date')
+    status = request.args.get('status')
+    customer_id = request.args.get('customer_id')
+    export = request.args.get('export')
+    
+    query = '''SELECT l.id, c.name as customer_name, l.amount, l.interest_rate, l.tenure_months, 
+               l.purpose, l.status, l.applied_at 
+               FROM loans l JOIN customers c ON l.customer_id = c.id WHERE 1=1'''
+    params = []
+    
+    if start_date:
+        query += ' AND DATE(l.applied_at) >= %s'
+        params.append(start_date)
+    if end_date:
+        query += ' AND DATE(l.applied_at) <= %s'
+        params.append(end_date)
+    if status:
+        query += ' AND l.status = %s'
+        params.append(status)
+    if customer_id:
+        query += ' AND l.customer_id = %s'
+        params.append(customer_id)
+        
+    query += ' ORDER BY l.applied_at DESC'
+    
+    cur.execute(query, tuple(params))
+    filtered_loans = cur.fetchall()
+    
+    if export == 'csv':
+        si = io.StringIO()
+        cw = csv.writer(si)
+        cw.writerow(['ID', 'Customer', 'Amount', 'Interest Rate', 'Tenure', 'Purpose', 'Status', 'Applied At'])
+        for l in filtered_loans:
+            cw.writerow([l['id'], l['customer_name'], l['amount'], l['interest_rate'], 
+                         l['tenure_months'], l['purpose'], l['status'], l['applied_at']])
+        return Response(si.getvalue(), mimetype='text/csv', 
+                        headers={'Content-Disposition': 'attachment; filename=reports.csv'})
+
+    # Summary metrics
+    total_loans = len(filtered_loans)
+    total_disbursed = sum(l['amount'] for l in filtered_loans if l['status'] == 'disbursed')
+    approved_loans = sum(1 for l in filtered_loans if l['status'] in ['approved', 'disbursed', 'closed'])
+    approval_rate = (approved_loans / total_loans * 100) if total_loans > 0 else 0
+    avg_loan_size = (sum(l['amount'] for l in filtered_loans) / total_loans) if total_loans > 0 else 0
+
+    # Trend Chart Data (Last 12 months)
+    cur.execute('''SELECT DATE_FORMAT(applied_at, '%%Y-%%m') as month,
+                   COUNT(*) as applied,
+                   SUM(CASE WHEN status IN ('approved', 'disbursed', 'closed') THEN 1 ELSE 0 END) as approved,
+                   SUM(CASE WHEN status = 'disbursed' THEN 1 ELSE 0 END) as disbursed
+                   FROM loans
+                   WHERE applied_at >= DATE_SUB(CURDATE(), INTERVAL 12 MONTH)
+                   GROUP BY DATE_FORMAT(applied_at, '%%Y-%%m')
+                   ORDER BY month ASC''')
+    monthly_trend = cur.fetchall()
+    
+    months = [row['month'] for row in monthly_trend]
+    trend_applied = [row['applied'] for row in monthly_trend]
+    trend_approved = [int(row['approved']) for row in monthly_trend]
+    trend_disbursed = [int(row['disbursed']) for row in monthly_trend]
+    
+    # Get all customers for the filter dropdown
+    cur.execute('SELECT id, name FROM customers ORDER BY name')
+    customers = cur.fetchall()
+
+    return render_template('reports.html', loans=filtered_loans, total_loans=total_loans,
+                           total_disbursed=total_disbursed, approval_rate=approval_rate,
+                           avg_loan_size=avg_loan_size, customers=customers,
+                           months=months, trend_applied=trend_applied,
+                           trend_approved=trend_approved, trend_disbursed=trend_disbursed,
+                           user=session['user'], role=session['role'])
 
 @app.route('/health')
 def health():

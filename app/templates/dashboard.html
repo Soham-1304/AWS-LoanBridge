@@ -21,6 +21,7 @@
     <a href="/customers/add">+ Customer</a>
     <a href="/loans">Loans</a>
     <a href="/loans/apply">+ Loan</a>
+    {% if role in ['admin', 'manager'] %}<a href="/reports">Reports</a>{% endif %}
     {% if role == 'admin' %}<a href="/users">Users</a>{% endif %}
     <a href="/logout">Logout ({{ user }})</a>
   </div>
