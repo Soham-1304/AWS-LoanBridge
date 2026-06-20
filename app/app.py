@@ -32,6 +32,7 @@ def login():
             if user:
                 session['user'] = user['username']
                 session['role'] = user['role']
+                session['user_id'] = user['id']
                 return redirect(url_for('dashboard'))
             error = 'Invalid username or password.'
         except Exception as e:
@@ -59,7 +60,7 @@ def customers():
     if 'user' not in session: return redirect(url_for('login'))
     conn = db(); cur = conn.cursor(dictionary=True)
     cur.execute('SELECT * FROM customers ORDER BY name')
-    return render_template('customers.html', customers=cur.fetchall(), user=session['user'])
+    return render_template('customers.html', customers=cur.fetchall(), user=session['user'], role=session['role'])
 
 @app.route('/customers/add', methods=['GET', 'POST'])
 def add_customer():
@@ -103,6 +104,53 @@ def update_loan(lid):
     cur.execute('UPDATE loans SET status=%s WHERE id=%s', (request.form['status'], lid))
     conn.commit()
     return redirect(url_for('loans'))
+
+@app.route('/customers/<int:cid>/delete', methods=['POST'])
+def delete_customer(cid):
+    if session.get('role') != 'admin': return redirect(url_for('customers'))
+    conn = db(); cur = conn.cursor(dictionary=True)
+    cur.execute('SELECT COUNT(*) c FROM loans WHERE customer_id=%s', (cid,))
+    count = cur.fetchone()['c']
+    if count == 0:
+        cur.execute('DELETE FROM customers WHERE id=%s', (cid,))
+        conn.commit()
+    return redirect(url_for('customers'))
+
+@app.route('/loans/<int:lid>/delete', methods=['POST'])
+def delete_loan(lid):
+    if session.get('role') != 'admin': return redirect(url_for('loans'))
+    conn = db(); cur = conn.cursor()
+    cur.execute('DELETE FROM loans WHERE id=%s', (lid,))
+    conn.commit()
+    return redirect(url_for('loans'))
+
+@app.route('/users')
+def users():
+    if session.get('role') != 'admin': return redirect(url_for('dashboard'))
+    conn = db(); cur = conn.cursor(dictionary=True)
+    cur.execute('SELECT id, username, role, created_at FROM users ORDER BY username')
+    return render_template('users.html', users=cur.fetchall(), user=session['user'], role=session['role'])
+
+@app.route('/users/add', methods=['GET', 'POST'])
+def add_user():
+    if session.get('role') != 'admin': return redirect(url_for('dashboard'))
+    if request.method == 'POST':
+        conn = db(); cur = conn.cursor()
+        ph = hashlib.sha256(request.form['password'].encode()).hexdigest()
+        cur.execute('INSERT INTO users(username,password_hash,role) VALUES(%s,%s,%s)',
+            (request.form['username'], ph, request.form['role']))
+        conn.commit()
+        return redirect(url_for('users'))
+    return render_template('add_user.html', user=session['user'], role=session['role'])
+
+@app.route('/users/<int:uid>/delete', methods=['POST'])
+def delete_user(uid):
+    if session.get('role') != 'admin': return redirect(url_for('users'))
+    if uid == session.get('user_id'): return redirect(url_for('users'))
+    conn = db(); cur = conn.cursor()
+    cur.execute('DELETE FROM users WHERE id=%s', (uid,))
+    conn.commit()
+    return redirect(url_for('users'))
 
 @app.route('/logout')
 def logout():

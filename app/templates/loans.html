@@ -24,6 +24,7 @@
     <a href="/dashboard">Dashboard</a>
     <a href="/customers">Customers</a>
     <a href="/loans">Loans</a>
+    {% if role == 'admin' %}<a href="/users">Users</a>{% endif %}
     <a href="/logout">Logout ({{ user }})</a>
   </div>
 </div>
@@ -45,7 +46,7 @@
       <td>{{ l.applied_at }}</td>
       {% if role in ['admin','manager'] %}
       <td>
-        <form method="POST" action="/loans/{{ l.id }}/update">
+        <form method="POST" action="/loans/{{ l.id }}/update" style="display:inline-block;">
           <select name="status" onchange="this.form.submit()">
             <option value="pending"   {% if l.status=='pending' %}selected{% endif %}>Pending</option>
             <option value="approved"  {% if l.status=='approved' %}selected{% endif %}>Approved</option>
@@ -54,6 +55,11 @@
             <option value="closed"    {% if l.status=='closed' %}selected{% endif %}>Closed</option>
           </select>
         </form>
+        {% if role == 'admin' %}
+        <form method="POST" action="/loans/{{ l.id }}/delete" style="display:inline-block; margin-left:10px;">
+          <button type="submit" class="btn" style="background:#C0392B;padding:4px 8px;font-size:11px;" onclick="return confirm('Delete loan?')">Delete</button>
+        </form>
+        {% endif %}
       </td>
       {% endif %}
     </tr>

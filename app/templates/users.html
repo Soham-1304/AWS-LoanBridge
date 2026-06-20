@@ -1,0 +1,45 @@
+<!DOCTYPE html><html><head><title>Users</title>
+<style>
+  body{font-family:Arial;background:#f0f4f8;margin:0}
+  .nav{background:#1B4F72;color:#fff;padding:14px 28px;
+       display:flex;justify-content:space-between}
+  .nav a{color:#AED6F1;text-decoration:none;margin-left:18px;font-size:13px}
+  .content{padding:28px}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:8px}
+  th{background:#1B4F72;color:#fff;padding:10px;text-align:left}
+  td{padding:9px 12px;border-bottom:1px solid #eee;font-size:13px}
+  .btn{background:#2874A6;color:#fff;padding:8px 16px;border-radius:5px;
+       text-decoration:none;font-size:13px}
+</style></head><body>
+<div class="nav">
+  <strong>LoanBridge Microfinance</strong>
+  <div>
+    <a href="/dashboard">Dashboard</a>
+    <a href="/customers">Customers</a>
+    <a href="/loans">Loans</a>
+    {% if role == 'admin' %}<a href="/users">Users</a>{% endif %}
+    <a href="/logout">Logout ({{ user }})</a>
+  </div>
+</div>
+<div class="content">
+  <h2 style="color:#1B4F72">Users</h2>
+  <p><a class="btn" href="/users/add">+ Add User</a></p>
+  <table>
+    <tr><th>ID</th><th>Username</th><th>Role</th><th>Created At</th><th>Action</th></tr>
+    {% for u in users %}
+    <tr>
+      <td>#{{ u.id }}</td>
+      <td>{{ u.username }}</td>
+      <td>{{ u.role.upper() }}</td>
+      <td>{{ u.created_at }}</td>
+      <td>
+        {% if u.username != user %}
+        <form method="POST" action="/users/{{ u.id }}/delete" style="margin:0;">
+          <button type="submit" class="btn" style="background:#C0392B;padding:4px 8px;font-size:11px;" onclick="return confirm('Delete user?')">Delete</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div></body></html>

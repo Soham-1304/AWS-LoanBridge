@@ -36,7 +36,8 @@ CREATE TABLE loans (
 -- Change these passwords before using outside a local demo.
 INSERT INTO users (username, password_hash, role) VALUES
 ('admin',    SHA2('Admin@1234', 256),   'admin'),
-('manager1', SHA2('Manager@1234', 256), 'manager');
+('manager1', SHA2('Manager@1234', 256), 'manager'),
+('staff1',   SHA2('Staff@1234', 256),   'staff');
 
 -- Sample rural microfinance customers
 INSERT INTO customers (name, email, phone, address) VALUES
